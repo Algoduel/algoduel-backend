@@ -1,0 +1,43 @@
+# Бэкенд вместе с базами: docker compose up --build
+# Только базы, чтобы запускать бэкенд из IDE: docker compose up -d --wait postgres redis
+# Пароли здесь только для разработки, порты открыты только на этой машине.
+services:
+  backend:
+    build: .
+    environment:
+      DATABASE_URL: postgres://algoduel:algoduel@postgres:5432/algoduel?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: algoduel
+      POSTGRES_PASSWORD: algoduel
+      POSTGRES_DB: algoduel
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      # -h нужен, чтобы не принять за готовую базу временный сервер на время инициализации.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "algoduel"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+  redisdata:
